@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>repro-check - ML Reproducibility Auditor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+            animation: slideDown 0.6s ease-out;
+        }
+
+        header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+
+        header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .main-card {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            animation: slideUp 0.6s ease-out;
+        }
+
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #f8f9fa;
+            padding: 15px 20px;
+            border-radius: 8px;
+            margin-bottom: 30px;
+            font-size: 0.9em;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+            animation: pulse 2s infinite;
+        }
+
+        .status-indicator.connected {
+            background: #4CAF50;
+        }
+
+        .status-indicator.disconnected {
+            background: #f44336;
+            animation: none;
+        }
+
+        .form-group {
+            margin-bottom: 25px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+            font-size: 0.95em;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        input[type="text"],
+        select {
+            flex: 1;
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 1em;
+            transition: all 0.3s ease;
+            font-family: inherit;
+        }
+
+        input[type="text"]:focus,
+        select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        select {
+            cursor: pointer;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23333' d='M6 9L1 4h10z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 10px center;
+            padding-right: 35px;
+            appearance: none;
+        }
+
+        .model-selector {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .model-selector > div {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .model-info {
+            background: #f0f4ff;
+            padding: 15px;
+            border-radius: 6px;
+            margin-top: 10px;
+            font-size: 0.85em;
+            color: #666;
+            border-left: 4px solid #667eea;
+        }
+
+        .model-info strong {
+            color: #333;
+            display: block;
+            margin-bottom: 5px;
+        }
+
+        button {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 6px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: #f0f4ff;
+            color: #667eea;
+            border: 2px solid #667eea;
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: #667eea;
+            color: white;
+        }
+
+        .results-section {
+            margin-top: 40px;
+            display: none;
+        }
+
+        .results-section.active {
+            display: block;
+            animation: slideUp 0.6s ease-out;
+        }
+
+        .progress-container {
+            margin: 30px 0;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e0e0e0;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .status-message {
+            text-align: center;
+            font-size: 0.95em;
+            color: #666;
+            margin-top: 10px;
+        }
+
+        .result-card {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 20px;
+            border-left: 4px solid #667eea;
+        }
+
+        .result-card h3 {
+            color: #333;
+            margin-bottom: 15px;
+        }
+
+        .result-item {
+            padding: 10px 0;
+            border-bottom: 1px solid #e0e0e0;
+            font-size: 0.95em;
+        }
+
+        .result-item:last-child {
+            border-bottom: none;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: 600;
+            margin-right: 10px;
+        }
+
+        .badge.success {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .badge.warning {
+            background: #ff9800;
+            color: white;
+        }
+
+        .badge.danger {
+            background: #f44336;
+            color: white;
+        }
+
+        .badge.info {
+            background: #2196F3;
+            color: white;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes pulse {
+            0% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.5;
+            }
+            100% {
+                opacity: 1;
+            }
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .tab {
+            padding: 12px 20px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: #666;
+            font-weight: 600;
+            border-bottom: 3px solid transparent;
+            transition: all 0.3s ease;
+        }
+
+        .tab.active {
+            color: #667eea;
+            border-bottom-color: #667eea;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .error {
+            background: #ffebee;
+            color: #c62828;
+            padding: 15px;
+            border-radius: 6px;
+            margin: 20px 0;
+            border-left: 4px solid #c62828;
+        }
+
+        .success {
+            background: #e8f5e9;
+            color: #2e7d32;
+            padding: 15px;
+            border-radius: 6px;
+            margin: 20px 0;
+            border-left: 4px solid #2e7d32;
+        }
+
+        @media (max-width: 600px) {
+            header h1 {
+                font-size: 1.8em;
+            }
+
+            .main-card {
+                padding: 20px;
+            }
+
+            .model-selector {
+                grid-template-columns: 1fr;
+            }
+
+            .status-bar {
+                flex-direction: column;
+                gap: 10px;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🔬 repro-check</h1>
+            <p>ML Paper Reproducibility Auditor</p>
+        </header>
+
+        <div class="main-card">
+            <!-- Status Bar -->
+            <div class="status-bar">
+                <div>
+                    <span class="status-indicator connected"></span>
+                    <span id="statusText">Checking system...</span>
+                </div>
+                <div id="currentModel">Model: Loading...</div>
+            </div>
+
+            <!-- Tabs -->
+            <div class="tabs">
+                <button class="tab active" onclick="switchTab('audit')">Quick Audit</button>
+                <button class="tab" onclick="switchTab('settings')">Models & Settings</button>
+                <button class="tab" onclick="switchTab('help')">Help</button>
+            </div>
+
+            <!-- Audit Tab -->
+            <div id="audit" class="tab-content active">
+                <form id="auditForm">
+                    <div class="form-group">
+                        <label for="repoUrl">GitHub Repository URL</label>
+                        <div class="input-group">
+                            <input 
+                                type="text" 
+                                id="repoUrl" 
+                                placeholder="e.g., https://github.com/karpathy/nanoGPT"
+                                required
+                            >
+                            <button type="submit" class="btn-primary">Start Audit</button>
+                        </div>
+                    </div>
+                </form>
+
+                <!-- Results Section -->
+                <div id="resultsSection" class="results-section">
+                    <div class="progress-container">
+                        <div class="progress-bar">
+                            <div class="progress-fill" id="progressFill"></div>
+                        </div>
+                        <div class="status-message" id="statusMessage">Starting audit...</div>
+                    </div>
+
+                    <div id="resultCards"></div>
+                </div>
+            </div>
+
+            <!-- Settings Tab -->
+            <div id="settings" class="tab-content">
+                <h2 style="margin-bottom: 20px;">Model Configuration</h2>
+                
+                <div class="form-group">
+                    <label for="modelSelect">Available Models</label>
+                    <div class="input-group">
+                        <select id="modelSelect" onchange="switchModel()">
+                            <option>Loading models...</option>
+                        </select>
+                        <button type="button" class="btn-secondary" onclick="refreshModels()">Refresh</button>
+                    </div>
+                    <div id="modelInfo" class="model-info">
+                        <strong>Current Model:</strong>
+                        <span id="modelName">orca-mini</span>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <h3 style="margin-top: 30px; margin-bottom: 15px;">Available Models</h3>
+                    <div id="modelsList" style="display: grid; gap: 10px;"></div>
+                </div>
+
+                <div class="success" style="margin-top: 30px;">
+                    <strong>💡 Tip:</strong> Different models have different speeds and quality levels.
+                    <ul style="margin-top: 10px; margin-left: 20px;">
+                        <li><strong>orca-mini:</strong> Fast & lightweight (2GB)</li>
+                        <li><strong>neural-chat:</strong> Balanced (4GB)</li>
+                        <li><strong>mistral:</strong> High quality (7GB)</li>
+                        <li><strong>llama2:</strong> Best quality (7GB)</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Help Tab -->
+            <div id="help" class="tab-content">
+                <h2>How to Use repro-check</h2>
+                <div style="line-height: 1.8; color: #666; margin-top: 20px;">
+                    <h3 style="color: #333; margin-top: 20px; margin-bottom: 10px;">1. Select a Model</h3>
+                    <p>Go to "Models & Settings" and choose your preferred LLM model. Each model has different speed/quality tradeoffs.</p>
+
+                    <h3 style="color: #333; margin-top: 20px; margin-bottom: 10px;">2. Enter Repository URL</h3>
+                    <p>Paste a GitHub repository URL (e.g., https://github.com/owner/repo) in the "Quick Audit" tab.</p>
+
+                    <h3 style="color: #333; margin-top: 20px; margin-bottom: 10px;">3. Start Audit</h3>
+                    <p>Click "Start Audit" and wait for the analysis to complete. The progress bar shows overall progress.</p>
+
+                    <h3 style="color: #333; margin-top: 20px; margin-bottom: 10px;">4. Review Results</h3>
+                    <p>The audit will show:</p>
+                    <ul style="margin-left: 20px; margin-top: 10px;">
+                        <li>Repository structure analysis</li>
+                        <li>Dependency detection</li>
+                        <li>Environment requirements</li>
+                        <li>Reproducibility score</li>
+                        <li>Recommendations</li>
+                    </ul>
+
+                    <h3 style="color: #333; margin-top: 20px; margin-bottom: 10px;">💾 Zero Cost</h3>
+                    <p>All audits are 100% FREE. Models run locally on your machine using Ollama.</p>
+
+                    <h3 style="color: #333; margin-top: 20px; margin-bottom: 10px;">⚡ Speed Tips</h3>
+                    <ul style="margin-left: 20px; margin-top: 10px;">
+                        <li>Use <strong>orca-mini</strong> for quick results</li>
+                        <li>Close other apps to free up RAM</li>
+                        <li>First run of a model takes longer (model loading)</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = "http://localhost:8000/api";
+        let currentAuditId = null;
+        let auditCheckInterval = null;
+
+        // Initialize
+        document.addEventListener("DOMContentLoaded", () => {
+            loadModels();
+            checkHealth();
+            document.getElementById("auditForm").addEventListener("submit", handleAuditSubmit);
+        });
+
+        // Tab switching
+        function switchTab(tabName) {
+            document.querySelectorAll(".tab-content").forEach(el => el.classList.remove("active"));
+            document.querySelectorAll(".tab").forEach(el => el.classList.remove("active"));
+            
+            document.getElementById(tabName).classList.add("active");
+            event.target.classList.add("active");
+        }
+
+        // Check system health
+        async function checkHealth() {
+            try {
+                const response = await fetch(`${API_BASE}/health`);
+                const data = await response.json();
+                
+                const indicator = document.querySelector(".status-indicator");
+                const statusText = document.getElementById("statusText");
+                
+                if (data.ollama === "connected") {
+                    indicator.classList.add("connected");
+                    indicator.classList.remove("disconnected");
+                    statusText.textContent = "✓ Ollama Connected";
+                } else {
+                    indicator.classList.remove("connected");
+                    indicator.classList.add("disconnected");
+                    statusText.textContent = "✗ Ollama Offline - Start Ollama with: ollama serve";
+                }
+            } catch (e) {
+                document.querySelector(".status-indicator").classList.add("disconnected");
+                document.getElementById("statusText").textContent = "✗ Cannot reach API";
+            }
+        }
+
+        // Load available models
+        async function loadModels() {
+            try {
+                const response = await fetch(`${API_BASE}/models`);
+                const data = await response.json();
+                
+                // Update current model display
+                document.getElementById("modelName").textContent = data.current_model;
+                document.getElementById("currentModel").textContent = `Model: ${data.current_model}`;
+                
+                // Update model selector
+                const select = document.getElementById("modelSelect");
+                select.innerHTML = data.available_models
+                    .map(m => `<option value="${m}" ${m === data.current_model ? "selected" : ""}>${m}</option>`)
+                    .join("");
+                
+                // Update models list
+                const list = document.getElementById("modelsList");
+                list.innerHTML = data.available_models
+                    .map(m => `
+                        <div style="
+                            background: ${m === data.current_model ? "#e8f5e9" : "#f5f5f5"};
+                            padding: 15px;
+                            border-radius: 6px;
+                            display: flex;
+                            justify-content: space-between;
+                            align-items: center;
+                            border-left: 4px solid ${m === data.current_model ? "#4CAF50" : "#ccc"};
+                        ">
+                            <div>
+                                <strong>${m}</strong>
+                                ${m === data.current_model ? '<span class="badge success">Current</span>' : ''}
+                            </div>
+                            ${m !== data.current_model ? `<button class="btn-secondary" onclick="switchModelTo('${m}')">Use</button>` : ''}
+                        </div>
+                    `)
+                    .join("");
+            } catch (e) {
+                console.error("Failed to load models:", e);
+                document.getElementById("modelsList").innerHTML = 
+                    `<div class="error">❌ Failed to load models. Make sure Ollama is running: <code>ollama serve</code></div>`;
+            }
+        }
+
+        // Switch to specific model
+        async function switchModelTo(modelName) {
+            try {
+                const response = await fetch(`${API_BASE}/models/switch?model_name=${modelName}`, {
+                    method: "POST"
+                });
+                const data = await response.json();
+                
+                if (response.ok) {
+                    document.querySelector(".success-message")?.remove();
+                    const msg = document.createElement("div");
+                    msg.className = "success";
+                    msg.innerHTML = `✓ Switched to <strong>${modelName}</strong>`;
+                    document.querySelector(".main-card").insertBefore(msg, document.querySelector(".tabs"));
+                    
+                    loadModels();
+                } else {
+                    alert("Error: " + data.detail);
+                }
+            } catch (e) {
+                alert("Failed to switch model: " + e.message);
+            }
+        }
+
+        function switchModel() {
+            const model = document.getElementById("modelSelect").value;
+            switchModelTo(model);
+        }
+
+        function refreshModels() {
+            loadModels();
+        }
+
+        // Handle audit submission
+        async function handleAuditSubmit(e) {
+            e.preventDefault();
+            
+            const repoUrl = document.getElementById("repoUrl").value;
+            if (!repoUrl.trim()) return;
+            
+            try {
+                const response = await fetch(`${API_BASE}/audit/start?repo_url=${encodeURIComponent(repoUrl)}`, {
+                    method: "POST"
+                });
+                const data = await response.json();
+                
+                currentAuditId = data.audit_id;
+                document.getElementById("resultsSection").classList.add("active");
+                
+                // Start polling
+                pollAuditStatus();
+                auditCheckInterval = setInterval(pollAuditStatus, 1000);
+            } catch (e) {
+                alert("Failed to start audit: " + e.message);
+            }
+        }
+
+        // Poll audit status
+        async function pollAuditStatus() {
+            if (!currentAuditId) return;
+            
+            try {
+                const response = await fetch(`${API_BASE}/audit/${currentAuditId}`);
+                const data = await response.json();
+                
+                // Update progress
+                document.getElementById("progressFill").style.width = data.progress + "%";
+                document.getElementById("statusMessage").textContent = data.message;
+                
+                if (data.status === "completed") {
+                    clearInterval(auditCheckInterval);
+                    displayResults(data.result);
+                } else if (data.status === "failed") {
+                    clearInterval(auditCheckInterval);
+                    document.getElementById("statusMessage").innerHTML = 
+                        `<span style="color: #f44336;">❌ Audit failed: ${data.message}</span>`;
+                }
+            } catch (e) {
+                console.error("Failed to get audit status:", e);
+            }
+        }
+
+        // Display results
+        function displayResults(result) {
+            const cards = document.getElementById("resultCards");
+            
+            if (!result) {
+                cards.innerHTML = `<div class="error">No results available</div>`;
+                return;
+            }
+
+            cards.innerHTML = `
+                <div class="result-card">
+                    <h3>📊 Analysis Results</h3>
+                    <div class="result-item">
+                        <strong>Repository:</strong> ${result.repo_name || "Unknown"}
+                    </div>
+                    <div class="result-item">
+                        <strong>Reproducibility Score:</strong> 
+                        <span class="badge ${getScoreBadgeClass(result.score)}">${result.score}</span>
+                    </div>
+                    <div class="result-item">
+                        <strong>README:</strong> ${result.has_readme ? '✓ Yes' : '✗ No'}
+                    </div>
+                    <div class="result-item">
+                        <strong>Requirements File:</strong> ${result.has_requirements_file ? '✓ Yes' : '✗ No'}
+                    </div>
+                    <div class="result-item">
+                        <strong>Installation Instructions:</strong> ${result.has_install_instructions ? '✓ Yes' : '✗ No'}
+                    </div>
+                    <div class="result-item">
+                        <strong>Pinned Dependencies:</strong> ${result.dependencies_pinned ? '✓ Yes' : '✗ No'}
+                    </div>
+                </div>
+            `;
+        }
+
+        function getScoreBadgeClass(score) {
+            const scoreMap = {
+                'A': 'success',
+                'B': 'success',
+                'C': 'warning',
+                'D': 'warning',
+                'F': 'danger'
+            };
+            return scoreMap[score] || 'info';
+        }
+
+        // Periodic health check
+        setInterval(checkHealth, 5000);
+    </script>
+</body>
+</html>
