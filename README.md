@@ -93,9 +93,9 @@ repro-check dockerfile https://github.com/karpathy/nanoGPT --output Dockerfile
 repro-check badge https://github.com/karpathy/nanoGPT --output badge.svg
 ```
 
-## Example Report
+## Test report
 
-See [EXAMPLE_REPORT.md](EXAMPLE_REPORT.md) for a full example report.
+See [TEST_REPORT.md](TEST_REPORT.md) for the results of a full test run.
 
 ## Architecture
 
